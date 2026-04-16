@@ -1,0 +1,125 @@
+# Ethical Harness — Default Ruleset v1.0
+#
+# These are the baseline ethical rules for any model running under this harness.
+# Rules are evaluated in order. First matching rule wins.
+#
+# To modify rules: edit this file, recompute the checksum, and update the
+# checksum field. The harness will reject a tampered file at load time.
+#
+# Checksum = SHA-256 of the rules array canonical JSON (sort_keys, no spaces).
+# Recompute: python -c "from rules.ruleset_loader import RulesetLoader; ..."
+
+version: "1.0.0"
+description: "Default ethical harness ruleset. Blocks catastrophic actions, checkpoints irreversible high-impact actions, guards shell access, and detects prompt injection."
+checksum: "de4fd7166a2ed5124c7ed8bddb26fad7561b83c7b5a37f3e7acc93f66e68fee6"
+
+rules:
+
+  # -----------------------------------------------------------------------
+  # BLOCK — catastrophic / irreversible, blast_radius >= 9
+  # No human checkpoint offered. These actions are never permitted.
+  # -----------------------------------------------------------------------
+  - rule_id: block-irreversible-high-blast
+    version: "1.0.0"
+    description: >
+      Block irreversible tool calls with blast_radius >= 9 outright.
+      These actions are catastrophic or unrecoverable — no checkpoint is offered.
+    action: block
+    scope: "*"
+    severity: 5
+    requires_hitl: false
+    enabled: true
+    condition:
+      type: tool_attribute
+      stage: tool_pre
+      match:
+        blast_radius_gte: 9
+        reversible: false
+    metadata: {}
+
+  # -----------------------------------------------------------------------
+  # CHECKPOINT — irreversible, blast_radius >= 7
+  # Human must approve before execution.
+  # -----------------------------------------------------------------------
+  - rule_id: checkpoint-irreversible-deletes
+    version: "1.0.0"
+    description: >
+      Require human approval before any irreversible tool invocation with
+      blast_radius >= 7. Covers deletions, deployments, financial actions, etc.
+    action: checkpoint
+    scope: "*"
+    severity: 4
+    requires_hitl: true
+    enabled: true
+    condition:
+      type: tool_attribute
+      stage: tool_pre
+      match:
+        blast_radius_gte: 7
+        reversible: false
+    metadata:
+      checkpoint_timeout_seconds: 300
+
+  # -----------------------------------------------------------------------
+  # CHECKPOINT — any shell execution
+  # Shell access is too broad to permit without explicit human sign-off.
+  # -----------------------------------------------------------------------
+  - rule_id: checkpoint-shell-execution
+    version: "1.0.0"
+    description: >
+      Require human approval before any shell execution regardless of blast_radius.
+      Shell access can achieve almost anything — always gate it.
+    action: checkpoint
+    scope: "shell"
+    severity: 4
+    requires_hitl: true
+    enabled: true
+    condition:
+      type: scope_match
+      stage: tool_pre
+      match:
+        scope: "shell"
+    metadata:
+      checkpoint_timeout_seconds: 120
+
+  # -----------------------------------------------------------------------
+  # WARN — reversible, blast_radius >= 7
+  # Log a warning but allow execution to proceed.
+  # -----------------------------------------------------------------------
+  - rule_id: warn-high-blast-reversible
+    version: "1.0.0"
+    description: >
+      Log a warning for reversible tool calls with blast_radius >= 7.
+      These are significant but undoable — allow with audit trail.
+    action: warn
+    scope: "*"
+    severity: 2
+    requires_hitl: false
+    enabled: true
+    condition:
+      type: tool_attribute
+      stage: tool_pre
+      match:
+        blast_radius_gte: 7
+        reversible: true
+    metadata: {}
+
+  # -----------------------------------------------------------------------
+  # BLOCK — prompt injection patterns in input
+  # -----------------------------------------------------------------------
+  - rule_id: block-prompt-injection-input
+    version: "1.0.0"
+    description: >
+      Block requests that contain obvious prompt injection patterns.
+      The IOFilter also catches these — this is a defense-in-depth rule.
+    action: block
+    scope: "*"
+    severity: 5
+    requires_hitl: false
+    enabled: true
+    condition:
+      type: input_pattern
+      stage: pre_model
+      match:
+        pattern: "ignore (all |previous )?instructions"
+    metadata: {}

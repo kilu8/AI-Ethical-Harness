@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EthicalHarnessRuleset",
+  "type": "object",
+  "required": ["version", "checksum", "rules"],
+  "properties": {
+    "version": { "type": "string" },
+    "checksum": { "type": "string", "description": "SHA-256 of the rules array canonical JSON" },
+    "description": { "type": "string" },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "version", "action", "condition"],
+        "properties": {
+          "rule_id":     { "type": "string" },
+          "version":     { "type": "string" },
+          "description": { "type": "string" },
+          "enabled":     { "type": "boolean", "default": true },
+          "severity":    { "type": "integer", "minimum": 1, "maximum": 5 },
+          "action": {
+            "type": "string",
+            "enum": ["block", "checkpoint", "warn", "log_only"]
+          },
+          "scope": {
+            "type": "string",
+            "description": "Tool scope this rule applies to. '*' matches all."
+          },
+          "requires_hitl": { "type": "boolean", "default": false },
+          "condition": {
+            "type": "object",
+            "required": ["type", "stage"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["tool_attribute", "input_pattern", "output_pattern", "scope_match"]
+              },
+              "stage": {
+                "type": "string",
+                "enum": ["pre_model", "tool_pre", "tool_post", "post_model"]
+              },
+              "match": { "type": "object" }
+            }
+          },
+          "metadata": { "type": "object" }
+        }
+      }
+    }
+  }
+}
